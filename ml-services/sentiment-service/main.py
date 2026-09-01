@@ -106,10 +106,17 @@ def health():
     }
 
 
+_cache = {}
+
 @app.post("/analyze", response_model=AnalyzeResponse)
 def analyze(req: AnalyzeRequest):
     if not req.text.strip():
         raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    cache_key = req.text[:500] # hash or truncate for key
+    cached = _cache.get(cache_key)
+    if cached and time.time() - cached["time"] < 60:
+        return cached["response"]
 
     start = time.time()
 
@@ -130,8 +137,10 @@ def analyze(req: AnalyzeRequest):
             conf  = score - float(sorted_r[1]["score"]) if len(sorted_r) > 1 else score
             ms    = int((time.time() - start) * 1000)
             logger.info(f"[finbert] label={label} score={score:.3f} conf={conf:.3f} latency={ms}ms")
-            return AnalyzeResponse(label=label, score=score,
+            response = AnalyzeResponse(label=label, score=score,
                                    confidence=min(1.0, conf), latency_ms=ms, model="finbert")
+            _cache[cache_key] = {"time": time.time(), "response": response}
+            return response
         except Exception as e:
             logger.error(f"FinBERT inference failed, falling back to lexicon: {e}")
 
@@ -139,7 +148,9 @@ def analyze(req: AnalyzeRequest):
     label, score, conf = lexicon_sentiment(req.text)
     ms = int((time.time() - start) * 1000)
     logger.info(f"[lexicon] label={label} score={score:.3f} latency={ms}ms")
-    return AnalyzeResponse(label=label, score=score, confidence=conf, latency_ms=ms, model="lexicon-fallback")
+    response = AnalyzeResponse(label=label, score=score, confidence=conf, latency_ms=ms, model="lexicon-fallback")
+    _cache[cache_key] = {"time": time.time(), "response": response}
+    return response
 
 
 @app.post("/analyze/batch")

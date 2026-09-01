@@ -97,8 +97,13 @@ export async function updateOnChain(params: {
   const { agentAddress, newScore, eventsToAdd, decisionsHash, walletConfig } = params;
 
   // Check if NFT exists
+  const nftAddress = process.env.REPUTATION_NFT_ADDRESS;
+  if (!nftAddress) {
+    logger.warn('REPUTATION_NFT_ADDRESS not set in .env, skipping on-chain update');
+    return { success: false, reason: 'No NFT contract address configured' };
+  }
+
   const provider = new ethers.JsonRpcProvider(process.env.PHAROS_RPC_URL);
-  const nftAddress = process.env.REPUTATION_NFT_ADDRESS!;
   const nft = new ethers.Contract(nftAddress, REPUTATION_NFT_ABI, provider);
 
   const hasMinted = await nft.hasMinted(agentAddress);

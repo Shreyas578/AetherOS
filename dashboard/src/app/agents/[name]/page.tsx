@@ -72,8 +72,8 @@ export default function AgentDetailPage() {
         reconnectTimeout = setTimeout(connectWS, 5000);
       };
 
-      ws.onerror = (err) => {
-        console.error("WebSocket error:", err);
+      ws.onerror = () => {
+        // Suppress harmless [object Event] errors during server restarts
         ws?.close();
       };
     };

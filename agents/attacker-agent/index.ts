@@ -33,7 +33,7 @@ async function postFakeContent(cycle: number) {
     const result = await createPost(
       message,
       { agent: 'ATTACKER', fake: true, cycle },
-      { walletIndex: 99 }
+      { walletIndex: 2 } // Use index 2 which has testnet PHRS
     );
     logger.info('Fake post created', { postId: result.postId, txHash: result.txHash });
 

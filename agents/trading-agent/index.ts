@@ -225,7 +225,7 @@ async function runTokenCycle(token: string, agent: NonNullable<Awaited<ReturnTyp
         newScore:      Math.round(sourceRep.score),
         eventsToAdd:   newCount,
         decisionsHash,
-        walletConfig:  { walletIndex: agent.wallet_index },
+        walletConfig:  { privateKey: process.env.DEPLOYER_PRIVATE_KEY },
       });
       if (updateResult.success) {
         await prisma.agent.update({
@@ -247,8 +247,8 @@ async function runTradingCycle() {
   for (const token of TRADING_TOKENS) {
     try {
       await runTokenCycle(token, agent);
-      // 8s gap between tokens = ~7.5 req/min, safely under free tier limit
-      await new Promise(r => setTimeout(r, 8000));
+      // 1s gap to give a live 'streaming' effect on the dashboard
+      await new Promise(r => setTimeout(r, 1000));
     } catch (err) {
       logger.error(`Error on ${token}`, { error: String(err) });
       const errorEvent = await prisma.agentEvent.create({

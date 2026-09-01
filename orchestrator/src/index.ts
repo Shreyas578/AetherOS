@@ -68,7 +68,7 @@ app.get('/agents', async (_req, res) => {
   const agents = await prisma.agent.findMany({
     select: { id: true, name: true, type: true, wallet_address: true, reputation_score: true, budget_phrs: true, is_active: true },
   });
-  const statuses = agents.map(agent => ({
+  const statuses = agents.map((agent: any) => ({
     ...agent,
     ...agentManager.getStatus(agent.name),
   }));
@@ -113,8 +113,8 @@ app.get('/stats', async (_req, res) => {
     prisma.proposal.findMany({ orderBy: { created_at: 'desc' }, take: 5 }),
   ]);
 
-  const totalBudget = agents.reduce((sum, a) => sum + a.budget_phrs, 0);
-  const budgetAllocation = agents.map(a => ({
+  const totalBudget = agents.reduce((sum: number, a: any) => sum + a.budget_phrs, 0);
+  const budgetAllocation = agents.map((a: any) => ({
     name: a.name,
     budget: a.budget_phrs,
     percentage: totalBudget > 0 ? (a.budget_phrs / totalBudget) * 100 : 0,
@@ -123,7 +123,7 @@ app.get('/stats', async (_req, res) => {
   res.json({
     agents: agents.length,
     totalEvents: recentEvents.length,
-    successRate: recentEvents.filter(e => e.success).length / Math.max(recentEvents.length, 1),
+    successRate: recentEvents.filter((e: any) => e.success).length / Math.max(recentEvents.length, 1),
     totalBudgetPhrs: totalBudget,
     budgetAllocation,
     recentProposals: proposals.length,
@@ -144,7 +144,7 @@ app.post('/chat', async (req: Request, res: Response) => {
     include: { agent: { select: { name: true } } },
   });
 
-  const eventsContext = recentEvents.map(e =>
+  const eventsContext = recentEvents.map((e: any) =>
     `[${e.agent.name}] ${e.event_type} @ ${e.timestamp.toISOString()}: ${e.reasoning_text.slice(0, 200)}`
   ).join('\n');
 

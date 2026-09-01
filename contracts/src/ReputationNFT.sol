@@ -24,7 +24,7 @@ contract ReputationNFT is ERC721, Ownable {
     mapping(address => bool)    private _hasMinted;
 
     // ─── Constants ───────────────────────────────────────────────────────────
-    uint256 public constant UPDATE_COOLDOWN = 1 hours;
+    uint256 public constant UPDATE_COOLDOWN = 10 seconds;
     uint256 public constant MIN_EVENTS_FOR_UPDATE = 10;
 
     // ─── Events ──────────────────────────────────────────────────────────────

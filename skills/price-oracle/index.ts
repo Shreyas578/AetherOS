@@ -31,7 +31,8 @@ const TOKEN_IDS: Record<string, string> = {
 // In-memory batch cache: all token prices fetched in one CoinGecko call
 let batchCache: Record<string, PriceResult> = {};
 let batchCacheTime = 0;
-const BATCH_CACHE_TTL = 60000; // 60s — 1 call per minute covers all tokens
+const BATCH_CACHE_TTL = 60000; // 60s cache
+let fetchPromise: Promise<void> | null = null;
 
 export interface PriceOracleConfig {
   rpcUrl?: string;
@@ -48,41 +49,49 @@ async function fetchBatchFromCoinGecko(): Promise<void> {
   const now = Date.now();
   if (now - batchCacheTime < BATCH_CACHE_TTL && Object.keys(batchCache).length > 0) return;
 
-  const apiKey  = process.env.COINGECKO_API_KEY;
-  const baseUrl = process.env.COINGECKO_API_URL || 'https://api.coingecko.com/api/v3';
-  const headers: Record<string, string> = {};
-  if (apiKey) headers['x-cg-pro-api-key'] = apiKey;
+  if (fetchPromise) return fetchPromise;
 
-  // All IDs in one request — single API call for all tokens
-  const allIds = Object.values(TOKEN_IDS).join(',');
+  fetchPromise = (async () => {
+    try {
+      const apiKey  = process.env.COINGECKO_API_KEY;
+      const baseUrl = process.env.COINGECKO_API_URL || 'https://api.coingecko.com/api/v3';
+      const headers: Record<string, string> = {};
+      if (apiKey) headers['x-cg-pro-api-key'] = apiKey;
 
-  const response = await axios.get(`${baseUrl}/simple/price`, {
-    params: { ids: allIds, vs_currencies: 'usd', include_24hr_change: 'true' },
-    headers,
-    timeout: 10000,
-  });
+      const allIds = Object.values(TOKEN_IDS).join(',');
 
-  const data = response.data;
-  const phrsUsd: number = data['pharos-network']?.usd || 0;
+      const response = await axios.get(`${baseUrl}/simple/price`, {
+        params: { ids: allIds, vs_currencies: 'usd', include_24hr_change: 'true' },
+        headers,
+        timeout: 10000,
+      });
 
-  // Build cache for every token
-  for (const [symbol, cgId] of Object.entries(TOKEN_IDS)) {
-    const d = data[cgId];
-    if (!d) continue;
-    batchCache[symbol] = {
-      token:     symbol,
-      priceUsd:  d.usd ?? 0,
-      pricePhrs: phrsUsd > 0 ? (d.usd ?? 0) / phrsUsd : 0,
-      source:    'coingecko',
-      timestamp: now,
-      change24h: d.usd_24h_change ?? 0,
-    };
-  }
-  batchCacheTime = now;
-  logger.info('Batch price fetch complete', {
-    tokens: Object.keys(batchCache).length,
-    sample: `ETH=$${batchCache['ETH']?.priceUsd ?? '?'}, PHRS=$${batchCache['PHRS']?.priceUsd ?? '?'}`,
-  });
+      const data = response.data;
+      const phrsUsd: number = data['pharos-network']?.usd || 0;
+
+      // Build cache for every token
+      for (const [symbol, cgId] of Object.entries(TOKEN_IDS)) {
+        const d = data[cgId];
+        if (!d) continue;
+        batchCache[symbol] = {
+          token:     symbol,
+          priceUsd:  d.usd ?? 0,
+          pricePhrs: phrsUsd > 0 ? (d.usd ?? 0) / phrsUsd : 0,
+          source:    'coingecko',
+          timestamp: now,
+          change24h: d.usd_24h_change ?? 0,
+        };
+      }
+      batchCacheTime = now;
+      logger.info('Batch price fetch complete', {
+        tokens: Object.keys(batchCache).length,
+        sample: `ETH=$${batchCache['ETH']?.priceUsd ?? '?'}, PHRS=$${batchCache['PHRS']?.priceUsd ?? '?'}`,
+      });
+    } finally {
+      fetchPromise = null;
+    }
+  })();
+  return fetchPromise;
 }
 
 /**
@@ -121,6 +130,12 @@ export async function getPrice(
     } catch (err) {
       logger.error('On-chain pool also failed', { token, err: String(err) });
     }
+  }
+
+  // 4. Stale cache fallback (better than completely failing the cycle)
+  if (batchCache[upper] && batchCache[upper].priceUsd > 0) {
+    logger.warn(`Using stale CoinGecko cache for ${token}`);
+    return { ...batchCache[upper], source: 'cached' };
   }
 
   throw new Error(`Price unavailable for ${token}: all sources failed`);

@@ -123,12 +123,19 @@ def health():
     }
 
 
+_cache = {}
+
 @app.post("/forecast", response_model=ForecastResponse)
 def forecast(req: ForecastRequest):
     if len(req.prices) < 2:
         raise HTTPException(status_code=400, detail="Need at least 2 price points")
     if len(req.prices) != len(req.timestamps):
         raise HTTPException(status_code=400, detail="prices and timestamps must have equal length")
+
+    cache_key = req.token
+    cached = _cache.get(cache_key)
+    if cached and time.time() - cached["time"] < 60:
+        return cached["response"]
 
     start = time.time()
     last_price = req.prices[-1]
@@ -147,7 +154,7 @@ def forecast(req: ForecastRequest):
     latency_ms = int((time.time() - start) * 1000)
     logger.info(f"Forecast {req.token}: {pred:.4f} ({direction}), conf={confidence:.3f}, model={model}")
 
-    return ForecastResponse(
+    response = ForecastResponse(
         token=req.token,
         forecasted_price=round(pred, 6),
         confidence=round(confidence, 4),
@@ -156,6 +163,9 @@ def forecast(req: ForecastRequest):
         model=model,
         latency_ms=latency_ms,
     )
+    
+    _cache[cache_key] = {"time": time.time(), "response": response}
+    return response
 
 
 if __name__ == "__main__":

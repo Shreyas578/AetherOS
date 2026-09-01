@@ -76,7 +76,7 @@ def predict(req: PolicyRequest):
         # Normalize obs to reasonable range
         obs = np.clip(obs / np.array([100000, 1, 100000, 1000000, 1], dtype=np.float32), -10, 10)
 
-        action, _states = model.predict(obs, deterministic=True)
+        action, _states = model.predict(obs, deterministic=False)
         action = int(action)
 
         # Estimate confidence from action probabilities

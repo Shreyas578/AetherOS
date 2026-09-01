@@ -23,9 +23,9 @@
     "db:studio": "cd db && npx prisma studio",
     "dev:orchestrator": "ts-node-dev --respawn orchestrator/src/index.ts",
     "dev:dashboard": "cd dashboard && npm run dev",
-    "dev:sentiment": "./ml-services/venv/bin/python ml-services/sentiment-service/main.py",
-    "dev:forecast": "./ml-services/venv/bin/python ml-services/forecast-service/main.py",
-    "dev:rl": "./ml-services/venv/bin/python ml-services/rl-policy-service/main.py",
+    "dev:sentiment": "ml-services\\\\venv\\\\Scripts\\\\python.exe ml-services\\\\sentiment-service\\\\main.py",
+    "dev:forecast": "ml-services\\\\venv\\\\Scripts\\\\python.exe ml-services\\\\forecast-service\\\\main.py",
+    "dev:rl": "ml-services\\\\venv\\\\Scripts\\\\python.exe ml-services\\\\rl-policy-service\\\\main.py",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
     "docker:logs": "docker-compose logs -f"
